@@ -1,0 +1,25 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+__pycache__/
+.venv/
+
+# Private notes and local configuration
+private/
+*.private.*
+*.local
+.env
+.env.*
+
+# Keep credentials out of the repo
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+*.p12
+*.pfx
