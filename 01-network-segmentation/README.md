@@ -16,7 +16,7 @@ A small example: `10.0.30.12` and `10.0.30.40` share the same first three number
 
 My old network was flat. Smart plugs could reach my laptop, and my TV could reach my work machine. If someone took over one cheap smart device, nothing would stop them moving to the rest. I'll also run vulnerable machines in the lab later, and whatever happens there should stay there.
 
-The old hardware couldn't do this well. I replaced a TP-Link TL-SG108E switch and a TP-Link router with a **UniFi Cloud Gateway Ultra**, a **UniFi Switch Ultra 60W** (8 ports, PoE+), and a **UniFi U6+** access point. Each device now has one job: the gateway routes and filters, the switch connects wired devices, and the access point handles Wi-Fi.
+I replaced a TP-Link TL-SG108E switch and a TP-Link router with a **UniFi Cloud Gateway Ultra**, a **UniFi Switch Ultra 60W** (8 ports, PoE+), and a **UniFi U6+** access point. Each device now has one job: the gateway routes and filters, the switch connects wired devices, and the access point handles Wi-Fi.
 
 At first I kept the old router as the access point, but in that mode it sent all Wi-Fi traffic out as one untagged network. That's why I bought the U6+, which can put each Wi-Fi network on its own VLAN.
 
@@ -38,11 +38,11 @@ See [firewall and switch configuration examples](config-examples.md) for the ful
    | Guest | 40 | `10.0.40.0/24` | Visitors |
 
 4. **Plan and reserve addresses.** Each subnet uses the same layout: `.1` gateway, `.2`–`.10` network gear, `.11`–`.50` servers, `.100` and up for DHCP. I reserved addresses for the switch, the access point, Proxmox and TrueNAS, so they're always where bookmarks and logs expect them, and every address is managed in one dashboard.
-5. **Assign switch ports.** In the switch's **Port Manager**, I set ports 5–7 as Homelab access ports with tagged VLANs set to **Block All**. That stops a device on those ports from labeling its own traffic as another VLAN. I left port 8, the uplink to the gateway, untouched, because a mistake there cuts off everything behind the switch.
+5. **Assign switch ports.** In the switch's **Port Manager**, I set the lab ports as Homelab access ports with tagged VLANs set to **Block All**. That stops a device on those ports from labeling its own traffic as another VLAN. I left the uplink port to the gateway untouched, because a mistake there cuts off everything behind the switch.
 6. **Check the lab address.** The lab machine got a `10.0.30.x` address while my PC stayed on `10.0.1.x`, which confirmed the port, VLAN and DHCP settings all lined up.
-7. **Create firewall zones.** New UniFi networks start in the Internal zone, where they can reach each other. I moved Homelab into its own zone, then did the same for IoT and Guest. Without separate zones, the VLANs wouldn't isolate anything.
+7. **Create firewall zones.** New UniFi networks start in the Internal zone, and zones can reach each other by default. I moved Homelab into its own zone, then did the same for IoT and Guest. Without separate zones, the VLANs wouldn't isolate anything.
 8. **Allow one-way access.** I allowed Main to start connections to Homelab and to IoT, with **Auto Allow Return Traffic** on. I can manage those devices, and they can reply, but they can't start a connection to Main.
-9. **Set up Wi-Fi.** I powered the U6+ from the switch over Ethernet (PoE) and made its port a trunk carrying only IoT and Guest as tagged traffic. I created three Wi-Fi networks mapped to VLANs, kept IoT on 2.4 GHz with WPA2 for older smart devices, set Protected Management Frames to Optional, and turned on client isolation so guest devices can't reach each other.
+9. **Set up Wi-Fi.** I powered the U6+ from the switch over Ethernet (PoE) and made its port a trunk carrying Main as untagged traffic (its native VLAN) and IoT and Guest as tagged traffic. I created three Wi-Fi networks (Main, IoT and Guest), kept IoT on 2.4 GHz with WPA2 for older smart devices, set Protected Management Frames to Optional, and turned on client isolation so guest devices can't reach each other.
 10. **Move devices and test.** I moved the smart devices to the IoT Wi-Fi and tested connections in both directions.
 
 | From | To | Expected | Result |
@@ -55,7 +55,7 @@ See [firewall and switch configuration examples](config-examples.md) for the ful
 
 ## How it works under the hood
 
-Take a smart plug on the IoT Wi-Fi. It sends a normal frame with no label. The U6+ knows that Wi-Fi network maps to VLAN 20, so it adds a VLAN 20 tag. The switch forwards the tagged frame up the trunk, and the gateway reads the tag to decide which zone's rules apply. The lab server sits on an access port, so the switch does the tagging for it and the server never sees a tag.
+Take a smart plug on the IoT Wi-Fi. It sends a normal frame with no label. The U6+ knows that Wi-Fi network maps to VLAN 20, so it adds a VLAN 20 tag. The switch forwards the tagged frame up the trunk, and the gateway reads the tag to decide which zone's rules apply. The lab server sits on a Homelab access port, not a trunk, so the switch does the tagging for it and the server never sees a tag.
 
 ![A frame from a smart plug gets a VLAN 20 tag at the access point and keeps it through the switch to the gateway](images/03-tagged-frame-path.png)
 
@@ -75,7 +75,7 @@ The gateway also runs DHCP (handing out addresses), DNS (looking up names) and N
 
 ## Troubleshooting / lessons learned
 
-- **Two DHCP servers.** After I added the gateway, the old router was still handing out addresses. Devices got different gateways, and printers and casting broke in ways that changed after every reboot. Fixed by putting the old router in access point mode.
+- **Two DHCP servers.** After I added the gateway, the old router was still handing out addresses. Devices could end up with different gateways or subnets, and printers and casting could break in ways that changed after every reboot. Fixed by putting the old router in access point mode.
 
   ![Two DHCP servers on one network compared with a single DHCP server](images/01-dhcp-conflict-diagram.png)
 
@@ -93,7 +93,7 @@ The gateway also runs DHCP (handing out addresses), DNS (looking up names) and N
 Known gaps I'd close next:
 
 - The Main-to-Homelab rule allows any address and any port. A tighter version would allow only my PC to reach SSH (22), SMB (445) and Proxmox (8006).
-- Spare ports 2–4 are still on Main. Disabling them would keep anything plugged into them off my trusted network.
+- Spare switch ports are still on Main. Disabling them would keep anything plugged into them off my trusted network.
 - I test these boundaries by hand. In the monitoring phase, I plan to send UniFi logs to Wazuh.
 
 ## Blog posts

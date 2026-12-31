@@ -10,7 +10,7 @@
 - **Storage content types.** In Proxmox, each storage location is allowed to hold only certain kinds of files, like ISO images, container templates or container disks. If a type isn't enabled, that storage won't show up as an option.
 - **Linux bridge.** A virtual switch inside Proxmox. Guests connect to `vmbr0` to reach the physical network.
 
-A small example of why the choice matters: my TrueNAS VM has 8 GB of RAM, while the Tailscale container has 512 MB. Sixteen containers that size would use the same memory as one TrueNAS VM. On a single host with 32 GB, small services go into containers and the memory stays available for VMs that need a full operating system.
+A small example of why the choice matters: my TrueNAS VM has 8 GB of RAM, while the Tailscale container has 512 MB. Sixteen containers that size would use the same memory as one TrueNAS VM. For one small networking service on this 32 GB host, I chose a container.
 
 ## Why I did it
 
@@ -20,12 +20,12 @@ The server sits on the Homelab VLAN, so the lab is separated from my personal de
 
 ## Setup steps
 
-1. **Connect the machine to the lab network.** The server plugs into switch port 5, a Homelab access port. The switch puts it on VLAN 30 (`10.0.30.0/24`), so the host doesn't need its own VLAN setting.
+1. **Connect the machine to the lab network.** The server plugs into a Homelab access port on the switch. The switch puts it on VLAN 30 (`10.0.30.0/24`), so the host doesn't need its own VLAN setting.
 2. **Replace Windows 11 with Proxmox VE.** In November 2026 I installed Proxmox on the machine's 250 GB NVMe drive. This lab runs Proxmox VE 9.x.
 3. **Keep its address predictable.** I reserved the host's address in the UniFi gateway, so the admin page stays at the same address.
 4. **Add memory.** In December I went from 16 GB to 32 GB. TrueNAS alone uses 8 GB, and the domain and monitoring VMs in later phases need room too.
 5. **Add the guests.** I created the [TrueNAS SCALE VM](../03-truenas/) for storage and the [Tailscale LXC](../04-tailscale/) for remote access.
-6. **Enable container storage on the host drive.** Under **Datacenter › Storage › local › Edit**, I added **Container** to the content types. That let me put the Tailscale container on the host's own drive instead of the drive that belongs to TrueNAS.
+6. **Enable container storage for the Tailscale container.** This happened during the previous step. Under **Datacenter › Storage › local › Edit**, I added **Container** to the content types. That let me put the Tailscale container on the host's own drive instead of the drive that belongs to TrueNAS.
 
 ### Example inventory
 
@@ -46,7 +46,7 @@ Sanitized example of where things are stored. The TrueNAS drive is attached to i
 
 ## How it works under the hood
 
-The container gets no VLAN tag because the switch port already assigns one. The container sends a normal frame to `vmbr0`, the bridge passes it out through the host's network card, and the switch places it on VLAN 30. Traffic to my PC on Main goes through the UniFi gateway, which allows replies because I started the connection from Main.
+The container is set to send untagged frames. It sends a normal frame to `vmbr0`, the bridge passes it out through the host's network card, and the switch places it on VLAN 30. Traffic to my PC on Main goes through the UniFi gateway, which allows replies because I started the connection from Main.
 
 VMs and containers are separated from the host in different ways. A VM boots its own kernel. An unprivileged container maps its internal root user to an ordinary user on the host, so breaking out of the container doesn't give control of Proxmox.
 
@@ -56,7 +56,7 @@ The host also decides which disks each guest gets. A passed-through disk is hand
 
 - **The host and TrueNAS were using the same disk.** I found this while creating the Tailscale container: the only storage offered was my external 1 TB drive. The Proxmox host had an ext4 partition on that drive mounted read-write, while the whole drive was also passed through to TrueNAS for ZFS.
 
-  Example commands used to trace it:
+  Commands I used on the Proxmox host to trace it:
 
   ```console
   # What storage does Proxmox know about?
@@ -66,7 +66,7 @@ The host also decides which disks each guest gets. A passed-through disk is hand
   findmnt
 
   # Which physical disks and partitions exist?
-  lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINT
+  lsblk -o NAME,SIZE,MODEL,SERIAL,MOUNTPOINT
   ```
 
   I removed that storage from Proxmox, unmounted it, disabled the service that mounted it at boot, and checked `/etc/fstab` for leftovers. TrueNAS still showed the pool as online, and a ZFS scrub finished with 0 errors. A disk passed through to a VM shouldn't be mounted or used as storage on the host.

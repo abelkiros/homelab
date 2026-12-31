@@ -11,15 +11,15 @@
 - **MagicDNS.** Lets devices on the tailnet reach each other by name instead of by address.
 - **Tailscale SSH.** Lets Tailscale decide who can open a shell based on their tailnet identity, without copying SSH credentials between machines.
 
-A small example: my Mac sends a ping to `tailscale`. MagicDNS turns that name into the container's `100.x.x.x` address. The Mac encrypts the packet and sends it over the internet to the container, which decrypts it and replies. I didn't open or forward any ports on my home gateway.
+A small example: my Mac sends a ping to `remote-access`. MagicDNS turns that name into the container's `100.x.x.x` address. The Mac encrypts the packet and sends it over the internet to the container, which decrypts it and replies. I didn't open or forward any ports on my home gateway.
 
 ## Why I did it
 
-I wanted to reach the lab when I'm away from home without exposing services to the internet. I put Tailscale in its own container so a remotely reachable service has limited access to the hypervisor, and I kept that container unprivileged for the same reason. A small Debian container needs only 512 MB of RAM.
+I wanted to reach the lab when I'm away from home without exposing services to the internet. I put Tailscale in its own container because a container is the right size for one small networking service. I kept it unprivileged so that if something broke out, it wouldn't be root on the hypervisor. I gave the container 512 MB of RAM.
 
 ## Setup steps
 
-The commands below are sanitized examples based on my build.
+The commands below are sanitized examples based on my build, with `remote-access` as an example container name.
 
 1. **Download a container template.** In Proxmox, under **local › CT Templates › Templates**, I downloaded the Debian 12 standard template and waited for **TASK OK**. Nothing can be created from a template that isn't on the server.
 2. **Create the container without starting it.** I checked **Unprivileged container**, set an admin credential stored in my password manager, and left **Start after created** unchecked. The TUN device has to be added before the first boot, because a device change won't apply to a running container.
@@ -27,7 +27,7 @@ The commands below are sanitized examples based on my build.
    | Setting | Example value |
    | --- | --- |
    | Container ID | `<CT_ID>` |
-   | Container name | `tailscale` |
+   | Container name | `<container-name>` (example: `remote-access`) |
    | Disk | 8 GiB on `local` |
    | CPU and memory | 1 core, 512 MB RAM, 512 MB swap |
    | Network | Bridge `vmbr0`, DHCP, no VLAN tag, firewall on |
@@ -66,13 +66,13 @@ The commands below are sanitized examples based on my build.
 
    The command prints a sign-in link. I opened it in a browser and approved the device with my Tailscale account. `--ssh` turns on Tailscale SSH.
 
-6. **Keep the server connected.** Tailscale device registrations expire after 180 days by default. That's useful for laptops and phones, but a server with nobody in front of it would silently drop off. In the Tailscale admin console I disabled expiry for this container only.
+6. **Keep the server connected.** Tailscale device registrations expire after 180 days by default. That's useful for laptops and phones, but a server with nobody in front of it would silently drop off. In the Tailscale admin console I disabled expiry for this container.
 7. **Update and start on boot.** I ran `apt upgrade -y`, set the container's **Start at boot** option to Yes in Proxmox, and rebooted. After the reboot, `tailscale status` showed it had reconnected on its own. Without that option, a power cut would leave remote access down until someone started the container by hand.
 8. **Test from my Mac.**
 
    ```console
-   ping -c 4 tailscale
-   ssh -l root tailscale
+   ping -c 4 remote-access
+   ssh -l root remote-access
    ```
 
    All four pings got replies. On the first SSH connection I compared the fingerprint with the one Proxmox showed when it created the container, and then approved an extra browser check from Tailscale.
@@ -102,11 +102,11 @@ Tailscale can also run in userspace mode without a TUN device, but then apps hav
 
 - **Empty template list.** My first attempt failed because I hadn't actually downloaded the Debian template. Downloading it and waiting for TASK OK fixed it.
 - **Only the TrueNAS disk was offered for container storage.** `local` wasn't allowed to hold container disks, and the storage that was offered belonged to TrueNAS. I enabled containers on `local` and removed the host's access to the TrueNAS disk. See [02-proxmox](../02-proxmox/README.md#troubleshooting--lessons-learned).
-- **The SSH session looked frozen.** I copied a command along with its formatting: backticks and a comma. The Mac shell ran the command but captured its output. The connection had actually worked. I stopped it with Ctrl + C and typed only the command.
+- **The SSH session looked frozen.** I copied a command along with its formatting: backticks and a comma. The Mac shell ran the command but captured its output. The connection had actually worked. This can be fixed by pressing Ctrl + C (or opening a new terminal) and typing only the command.
 - **`/dev/net/tun` missing.** Check that the change was made to the right container ID, then fully stop and start the container.
 - **No prompt after authentication.** If Tailscale says authentication succeeded but the prompt doesn't appear, press Enter once.
 
-Current limitation: only this container is on Tailscale. Reaching the Proxmox web page from outside would need this container to act as a subnet router, or Tailscale installed on the host itself. That's parked for later, along with tighter Tailscale access rules.
+Current limitation: among the lab servers, only this container is on Tailscale; the Proxmox host itself isn't. Reaching the Proxmox web page from outside would need this container to act as a subnet router, or Tailscale installed on the host itself. That's parked for later, along with tighter Tailscale access rules.
 
 ## Blog post
 

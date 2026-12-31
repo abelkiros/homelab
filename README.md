@@ -9,7 +9,7 @@ I'm Abel Kiros, an aspiring cybersecurity analyst studying cybersecurity at West
 - **Network segmentation:** VLANs, 802.1Q trunks and access ports, DHCP planning, and a zone-based firewall tested in both directions.
 - **Virtualization:** Proxmox VE running a TrueNAS VM and an unprivileged Linux container.
 - **Storage and file sharing:** passing a physical disk to a VM, ZFS, and an SMB share.
-- **Least privilege:** containers and firewall rules limited to what they need, and a file-share account with no admin access.
+- **Least privilege:** containers with limited access to the host, one-way firewall rules, and a file-share account with no admin access.
 - **Remote access:** an encrypted Tailscale connection into the lab without opening ports on the router.
 - **Troubleshooting:** working through each layer to find what actually failed, and checking the fix.
 
@@ -22,15 +22,17 @@ flowchart TD
     net["Internet and ISP modem"] --> gw["UniFi Cloud Gateway Ultra<br/>Routing, NAT, DHCP, DNS, zone firewall"]
     gw -->|"Trunk: all VLANs"| sw["UniFi Switch Ultra 60W<br/>8-port managed switch, PoE+"]
 
-    sw --> main["Main · VLAN 1<br/>10.0.1.0/24<br/>PCs, phones, network gear"]
-    sw -->|"Access port"| pve["Proxmox VE 9.x · Homelab VLAN 30<br/>10.0.30.0/24 · 32 GB RAM"]
-    sw -->|"Trunk: IoT + Guest tagged"| ap["UniFi U6+ access point"]
 
+    sw -->|"Ethernet: Homelab access port"| pve["Mini PC running Proxmox VE 9.x<br/>Homelab · VLAN 30 · 10.0.30.0/24<br/>32 GB RAM"]
     pve --> tn["TrueNAS SCALE VM<br/>ZFS on 1 TB USB drive<br/>SMB file share"]
     pve --> ts["Tailscale<br/>Unprivileged Debian 12 LXC"]
-    ap --> iot["IoT · VLAN 20<br/>10.0.20.0/24<br/>Smart devices"]
-    ap --> guest["Guest · VLAN 40<br/>10.0.40.0/24<br/>Visitors, internet only"]
     ts -. "Encrypted WireGuard tunnel" .- mac["Mac running Tailscale"]
+
+    sw -->|"Trunk, PoE: Main untagged, IoT + Guest tagged"| ap["UniFi U6+ access point<br/>3 Wi-Fi networks"]
+    ap -->|"Main Wi-Fi"| main
+    ap -->|"IoT Wi-Fi"| iot["IoT · VLAN 20<br/>10.0.20.0/24<br/>Smart devices"]
+    ap -->|"Guest Wi-Fi"| guest["Guest · VLAN 40<br/>10.0.40.0/24<br/>Visitors, internet only"]
+    sw -->|"Wired"| main["Main · VLAN 1<br/>10.0.1.0/24<br/>PCs, phones, network gear"]
 
     classDef mainNet fill:#eff6ff,stroke:#0969da,color:#1f2328
     classDef iotNet fill:#f0fdf4,stroke:#1a7f37,color:#1f2328
@@ -66,7 +68,7 @@ Each later phase will get its own repo.
 
 ## Security note
 
-Real addresses, hostnames and hardware identifiers are replaced with examples or placeholders throughout this repo, including the diagrams. The `10.x` subnets follow the same pattern as my setup but aren't my actual ranges. Every config here is a sanitized example; replace anything in `<angle brackets>` with your own values.
+Real addresses, hostnames and hardware identifiers are replaced with examples or placeholders, and switch port numbers are left out, throughout this repo, including the diagrams. The `10.x` subnets follow the same pattern as my setup but aren't my actual ranges. Every config here is a sanitized example; replace anything in `<angle brackets>` with your own values.
 
 ## License
 

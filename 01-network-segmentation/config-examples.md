@@ -15,15 +15,15 @@
 
 ## Switch ports
 
-| Port | Connected device | Native VLAN | Tagged VLANs |
-| --- | --- | --- | --- |
-| 1 | U6+ access point | Main (1) | IoT (20), Guest (40) |
-| 2–4 | Spare | Main (1) | Block All |
-| 5 | Proxmox server | Homelab (30) | Block All |
-| 6–7 | Lab | Homelab (30) | Block All |
-| 8 | Uplink to gateway | Trunk | All VLANs |
+Real port numbers are left out on purpose.
 
-The spare ports being on Main is a known gap I haven't closed yet.
+| Connected device | Native VLAN | Tagged VLANs |
+| --- | --- | --- |
+| Uplink to gateway | Trunk | All VLANs |
+| U6+ access point (Main, IoT and Guest Wi-Fi) | Main (1) | IoT (20), Guest (40) |
+| Proxmox server | Homelab (30) | Block All |
+| Lab | Homelab (30) | Block All |
+| Spare ports | Main (1) | Block All |
 
 ## Firewall zone matrix
 
@@ -32,11 +32,11 @@ Rows are where a connection starts. Return traffic for allowed connections comes
 | From / To | Main (Internal) | IoT | Homelab | Guest |
 | --- | --- | --- | --- | --- |
 | **Main (Internal)** | Same network | Allow | Allow | — |
-| **IoT** | Block | Same network | Block | Block |
-| **Homelab** | Block | Block | Allow | Block |
+| **IoT** | Block | Same network | Block | — |
+| **Homelab** | Block | Block | Allow | — |
 | **Guest** | Block | Block | Block | Client isolation |
 
-IoT, Homelab and Guest can reach the internet. I didn't document a separate Main-to-Guest rule, so that cell is marked —.
+IoT, Homelab and Guest can reach the internet. I didn't document separate rules from Main, IoT or Homelab to Guest, so those cells are marked —.
 
 ## Firewall policies
 
@@ -47,7 +47,8 @@ IoT, Homelab and Guest can reach the internet. I didn't document a separate Main
 | Homelab | Homelab | Allow | Lab machines need to talk to each other, like a future domain controller and monitoring agents |
 | Homelab, IoT, Guest | External | Allow | Updates and normal internet use |
 | Homelab | Gateway | Allow | DHCP and DNS |
-| IoT, Homelab | Other internal zones | Block, unless listed above | Contain a compromised device |
+| IoT | Main (Internal) and Homelab | Block | Contain a compromised device |
+| Homelab | Main (Internal) and IoT | Block | Contain a compromised device |
 | Guest | All internal zones | Block | Visitors only need the internet |
 
-Both allow policies from Internal are broad: any address, any port, all protocols.
+The Internal-to-Homelab policy is broad: any address, any port, all protocols.

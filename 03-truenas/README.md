@@ -22,7 +22,7 @@ A small example: with one disk in a **stripe**, every file has one copy. If that
 
 ## Why I did it
 
-I wanted a central place for files and backups in the lab, and a way to practice recovering data, including after a disk failure. A dedicated NAS wasn't in the budget, so I ran TrueNAS SCALE as a VM with a 1 TB external USB drive. It's a single drive, so nothing important lives only there.
+I wanted a central place for files and backups in the lab, and a way to practice recovering data, including after a disk failure. I ran TrueNAS SCALE as a VM with a 1 TB external USB drive. A dedicated NAS wasn't in the budget. It's a single drive, so nothing important lives only there.
 
 ## Setup steps
 
@@ -40,7 +40,7 @@ The commands below are sanitized examples. Replace the placeholders with your ow
 
 3. **Shut the VM down completely.** Hardware changes on a running VM are only queued as pending. I used a full shutdown, not a reboot.
 4. **Read the current VM config first.** I copied the existing boot disk settings exactly from `qm config`, because one wrong character there can stop the VM from booting.
-5. **Attach the data disk and give both disks distinct identifiers.**
+5. **Check the data disk attachment and give both disks distinct identifiers.** I had already attached the data disk in my first attempt. This time I set identifiers on both disks:
 
    ```console
    # Example: boot disk, keeping its existing settings and adding an identifier
@@ -67,7 +67,7 @@ The commands below are sanitized examples. Replace the placeholders with your ow
     | SSH access | Disabled |
     | Sign-in | Generated credential stored in my password manager |
 
-11. **Test from Windows.** I opened the share from File Explorer with `\\10.0.30.12\backups` (example address) and signed in as `10.0.30.12\<share-user>`. Putting the server address in front tells Windows to use the TrueNAS account, not an account on the local PC.
+11. **Test from Windows.** I opened the share with Win+R and `\\10.0.30.12\backups` (example address) and signed in as `10.0.30.12\<share-user>`. Putting the server address in front tells Windows to use the TrueNAS account, not an account on the local PC.
 
 TrueNAS keeps the same address through a DHCP reservation on the UniFi gateway.
 
@@ -81,7 +81,7 @@ The path for saving a file is:
 4. ZFS writes the data to the dataset and stores a checksum with it.
 5. Proxmox passes those disk writes from the virtual disk to the physical USB drive.
 
-TrueNAS tracks disks by the identifiers the virtual disks report. The name Proxmox uses to find a disk on the host is never shown to TrueNAS, which is why changing that name didn't fix my first error.
+TrueNAS tracks disks by the identifiers the virtual disks report. Changing the name Proxmox uses to find a disk on the host doesn't set the identifier TrueNAS sees, which is why it didn't fix my first error.
 
 Later, I ran a ZFS **scrub**. A scrub reads the data in the pool and compares it with the stored checksums. That's how I checked that a disk conflict hadn't damaged anything.
 
