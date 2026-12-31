@@ -15,7 +15,7 @@
 
 ## Switch ports
 
-Real port numbers are left out on purpose.
+I've left out the actual port numbers. I'd rather not publish my exact switch layout.
 
 | Connected device | Native VLAN | Tagged VLANs |
 | --- | --- | --- |
