@@ -14,7 +14,7 @@ The full walkthrough is on my blog: [Active Directory Part 1: Windows Server 202
 
 - **Proxmox VM setup:** built VM 101 (2 vCPU, 4 GB RAM, 50 GB disk, e1000 NIC) on the Homelab VLAN and installed Windows Server 2022 (Server Core).
 - **Windows Server Core administration:** configured the server entirely from PowerShell, with no GUI.
-- **Static IP configuration:** checked that the address didn't respond to ping, removed the old DHCP route, and set 192.168.x.x/24 with New-NetIPAddress.
+- **Static IP configuration:** checked that the address didn't respond to ping, removed the old DHCP route, and set 192.168.x.10/24 with New-NetIPAddress.
 - **Remote access:** enabled RDP with a registry change and a firewall rule, then connected with mstsc.
 - **Active Directory deployment:** installed the AD DS role and promoted DC01 to a new forest, which created the AD-integrated DNS zone for the domain.
 - **Verification:** confirmed the domain and NetBIOS name with Get-ADDomain, and confirmed the new FQDN in the RDP certificate.
@@ -35,13 +35,13 @@ The full walkthrough is on my blog: [Active Directory Part 1: Windows Server 202
 
 ## Why I did it
 
-I wanted my homelab to have a domain controller that manages accounts from one place. With Active Directory, there's one list that every computer trusts, so you sign in once with one account, and IT manages access from one place. This is the first step of Phase 2; users, groups and Group Policy come next.
+I wanted my homelab to have a domain controller that manages accounts centrally. With Active Directory, there's one list that every computer trusts, so you sign in once with one account, and IT manages access from one place. This is the first step of Phase 2; users, groups and Group Policy come next.
 
 ## Setup steps
 
 See [PowerShell commands](config-examples.md) for every command in order.
 
-1. **Create the VM and install Server Core.** I used the Windows Server 2022 180-day evaluation ISO and created VM 101 on Proxmox node pve (2 CPUs, 4 GB RAM, 50 GB disk). I installed it without Desktop Experience, so everything is done in PowerShell.
+1. **Create the VM and install Server Core.** I used the Windows Server 2022 180-day evaluation ISO and created VM 101 on Proxmox node pve (2 vCPU, 4 GB RAM, 50 GB disk). I installed it without Desktop Experience, so everything is done in PowerShell.
 2. **Check networking.** `Get-NetIPConfiguration` showed a DHCP address, 192.168.x.200, with the router at 192.168.x.1 as gateway and DNS.
 3. **Set a static IP.** I pinged 192.168.x.10 to check that nothing answered, removed the default route DHCP had handed out, and set 192.168.x.10/24 with gateway 192.168.x.1. A domain controller needs a static IP because every domain-joined computer needs a predictable address for its DNS server.
 
@@ -51,12 +51,12 @@ See [PowerShell commands](config-examples.md) for every command in order.
 5. **Enable Remote Desktop.** I set the `fDenyTSConnections` registry value to 0 and enabled the Remote Desktop firewall rules, which open TCP port 3389.
 6. **Connect over Remote Desktop.** From my Windows PC I connected to 192.168.x.10 with `mstsc` as `DC01\Administrator`. Remote Desktop lets me copy and paste commands, which the Proxmox console can't do.
 7. **Install the AD DS role.** `Install-WindowsFeature AD-Domain-Services -IncludeManagementTools` installed the software. Promotion is a separate step.
-8. **Promote to a domain controller.** I ran `Install-ADDSForest` with the domain `ad.lab.home.arpa`, NetBIOS name LAB, and `-InstallDns`. The first attempt failed because the DSRM password was too weak. I reran the same command with a strong password, and the server rebooted as a domain controller. After promotion, the login is `LAB\Administrator`, with the same regular Administrator password.
+8. **Promote to a domain controller.** I ran `Install-ADDSForest` with the domain `ad.lab.home.arpa`, NetBIOS name LAB, and `-InstallDns`. The first attempt failed because the DSRM password was too weak. I reran the same command with a stronger password, and the server rebooted as a domain controller. After promotion, the login is `LAB\Administrator`, with the same regular Administrator password.
 
    ![RDP certificate showing DC01.ad.lab.home.arpa](images/19-step8-rdp-cert-fqdn.png)
 
 9. **Verify the domain.** `Get-ADDomain` returned DNSRoot `ad.lab.home.arpa` and NetBIOSName LAB.
-10. **Point DNS at itself.** I set DC01's own DNS to itself: 192.168.x.10 first, with 127.0.0.1 (loopback) as backup. Then I replaced the default forwarders, which were deprecated IPv6 placeholder addresses, with the router at 192.168.x.1.
+10. **Point DNS at itself.** I pointed DC01's DNS client at its own address, 192.168.x.10, with 127.0.0.1 (loopback) as backup. Then I replaced the default forwarders, which were deprecated IPv6 placeholder addresses, with the router at 192.168.x.1.
 11. **Test DNS.** All three tests passed:
 
     | Test | Result |
@@ -65,7 +65,7 @@ See [PowerShell commands](config-examples.md) for every command in order.
     | SRV record for `_ldap._tcp.dc._msdcs.ad.lab.home.arpa` | Pointed to `dc01.ad.lab.home.arpa` on port 389 |
     | `google.com` | Returned AAAA and A records through the forwarder |
 
-![SRV record lookup for the domain controller](images/p2-04-resolve-srv-record.png)
+    ![SRV record lookup for the domain controller](images/p2-04-resolve-srv-record.png)
 
 ## How it works under the hood
 
@@ -73,7 +73,7 @@ When someone signs in as `LAB\Administrator`, the client first uses DNS to find 
 
 ![Diagram of domain controller DC01](images/ad-concept-domain-controller.png)
 
-AD is a hierarchical directory. The forest contains the domains, each domain contains OUs, and objects such as users, computers and groups are the leaves. Every object has a distinguished name that reads from the object up to the root, like `CN=lab.admin,OU=Lab-Users,DC=ad,DC=lab,DC=home,DC=arpa`.
+AD is a hierarchical directory. The forest contains the domains, each domain contains OUs, and objects such as users, computers and groups are the leaves. Every object has a distinguished name that reads from the object up to the root, for example `CN=lab.admin,OU=Lab-Users,DC=ad,DC=lab,DC=home,DC=arpa`.
 
 ![Diagram of an Active Directory forest](images/ad-concept-forest-microsoft.png)
 

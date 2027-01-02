@@ -87,7 +87,7 @@ Set-DnsClientServerAddress -InterfaceAlias Ethernet -ServerAddresses 192.168.x.1
 Get-DnsServerForwarder
 ```
 
-Fix: replace the list (Set- replaces, Add- would append after the dead entries):
+Replace the default forwarders with the router. `Set-` replaces the old list; `Add-` would leave the dead entries in front of the router:
 
 ```powershell
 Set-DnsServerForwarder -IPAddress 192.168.x.1
