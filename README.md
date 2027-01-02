@@ -17,32 +17,7 @@ I use the CIA triad to judge each change: keep personal data private, stop one c
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    net["Internet and ISP modem"] --> gw["UniFi Cloud Gateway Ultra<br/>Routing, NAT, DHCP, DNS, zone firewall"]
-    gw -->|"Trunk: all VLANs"| sw["UniFi Switch Ultra 60W<br/>8-port managed switch, PoE+"]
-
-
-    sw -->|"Ethernet: Homelab access port"| pve["Mini PC running Proxmox VE 9.x<br/>Homelab · VLAN 30 · 10.0.30.0/24<br/>32 GB RAM"]
-    pve --> tn["TrueNAS SCALE VM<br/>ZFS on 1 TB USB drive<br/>SMB file share"]
-    pve --> ts["Tailscale<br/>Unprivileged Debian 12 LXC"]
-    ts -. "Encrypted WireGuard tunnel" .- mac["Mac running Tailscale"]
-
-    sw -->|"Trunk, PoE: Main untagged, IoT + Guest tagged"| ap["UniFi U6+ access point<br/>3 Wi-Fi networks"]
-    ap -->|"Main Wi-Fi"| main
-    ap -->|"IoT Wi-Fi"| iot["IoT · VLAN 20<br/>10.0.20.0/24<br/>Smart devices"]
-    ap -->|"Guest Wi-Fi"| guest["Guest · VLAN 40<br/>10.0.40.0/24<br/>Visitors, internet only"]
-    sw -->|"Wired"| main["Main · VLAN 1<br/>10.0.1.0/24<br/>PCs, phones, network gear"]
-
-    classDef mainNet fill:#eff6ff,stroke:#0969da,color:#1f2328
-    classDef iotNet fill:#f0fdf4,stroke:#1a7f37,color:#1f2328
-    classDef guestNet fill:#faf5ff,stroke:#8250df,color:#1f2328
-    classDef labNet fill:#fff8eb,stroke:#bc4c00,color:#1f2328
-    class main mainNet
-    class iot iotNet
-    class guest guestNet
-    class pve,tn,ts labNet
-```
+![Homelab network architecture](01-network-segmentation/images/02-network-topology.png)
 
 Solid lines show connections. The firewall on the gateway decides which networks can talk to each other: Main can start connections to the Homelab and IoT networks, but they can't start connections back to Main. Guests only get the internet.
 
