@@ -1,8 +1,8 @@
 # homelab
 
-The foundation of my cybersecurity homelab: a segmented UniFi network, a Proxmox server, shared storage on TrueNAS, and remote access over Tailscale.
+My cybersecurity homelab: a segmented UniFi network, a Proxmox server, shared storage on TrueNAS, remote access over Tailscale, and now an Active Directory domain.
 
-I'm Abel Kiros, an aspiring cybersecurity analyst studying cybersecurity at Western Governors University. I work in healthcare IT. This repo covers Phase 1, the finished foundation, including the mistakes I made along the way. The longer write-ups are on [my Homelab Journey blog](https://abelkiros.github.io).
+I'm Abel Kiros, an aspiring cybersecurity analyst studying cybersecurity at Western Governors University. I work in healthcare IT. This repo covers Phase 1, the finished foundation, and Phase 2, Active Directory, as I build it, including the mistakes I made along the way. The longer write-ups are on [my Homelab Journey blog](https://abelkiros.github.io).
 
 ## What this shows
 
@@ -11,6 +11,7 @@ I'm Abel Kiros, an aspiring cybersecurity analyst studying cybersecurity at West
 - **Storage and file sharing:** passing a physical disk to a VM, ZFS, and an SMB share.
 - **Least privilege:** containers with limited access to the host, one-way firewall rules, and a file-share account with no admin access.
 - **Remote access:** an encrypted Tailscale connection into the lab without opening ports on the router.
+- **Identity and access:** a Windows Server 2022 domain controller with Active Directory and DNS, built entirely from PowerShell.
 - **Troubleshooting:** working through each layer to find what actually failed, and checking the fix.
 
 I use the CIA triad to judge each change: keep personal data private, stop one compromised device from changing things outside its segment, and keep services reachable.
@@ -30,14 +31,18 @@ Solid lines show connections. The firewall on the gateway decides which networks
 | 3 | TrueNAS SCALE | Central file storage on ZFS, shared over SMB | [03-truenas](03-truenas/) | [Part 1: The disk problem](https://abelkiros.github.io/posts/truenas-on-proxmox/) · [Part 2: The fix and first share](https://abelkiros.github.io/posts/truenas-on-proxmox-fixed/) |
 | 4 | Tailscale in LXC | Remote access to a small container without port forwarding | [04-tailscale](04-tailscale/) | [Tailscale in a Proxmox LXC](https://abelkiros.github.io/posts/tailscale-lxc-proxmox/) |
 
-## Roadmap
+## Phase 2: Windows Server + Active Directory (in progress)
 
-Each later phase will get its own repo.
+| # | Component | What it does | Folder | Blog write-up |
+| --- | --- | --- | --- | --- |
+| 5 | Active Directory domain controller | One place to manage accounts and sign-ins for the lab, with DNS for the domain | [05-active-directory](05-active-directory/) | [Part 1: Domain controller build](https://abelkiros.github.io/posts/active-directory-domain-controller-server-2022/) |
+
+## Roadmap
 
 | Phase | Project | Status |
 | --- | --- | --- |
 | 1 | Foundation: network segmentation, Proxmox, TrueNAS, Tailscale | Done |
-| 2 | Windows Server + Active Directory: a domain controller with users, groups and group policies | Planned |
+| 2 | Windows Server + Active Directory: a domain controller with users, groups and group policies | In progress: Part 1 (domain controller) done, users, groups and Group Policy next |
 | 3 | Wazuh SIEM + Sysmon: collect logs and detect suspicious activity | Planned |
 | 4 | Kali attack and detect: run attacks in the lab, find them in Wazuh, and write detections | Planned |
 
